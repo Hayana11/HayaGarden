@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400;1,6..96,500&family=Noto+Serif+SC:wght@400;500;600&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#3C3033;--ink2:#68565B;--ink3:#9D858B;--ink4:#B29BA1;--rose:#BC5877;--line:rgba(183,110,121,.12)}
+body{width:390px;height:844px;overflow:hidden;font-family:'Noto Serif SC',serif;color:var(--ink);
+ background:radial-gradient(120% 80% at 15% 0%,#fdf2f3 0%,#f9e4e8 48%,#f3d4dc 100%);position:relative}
+/* regular rhythm: dot lattice, broken by one soft curve */
+body:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(183,110,121,.16) 1px,transparent 1.2px);background-size:22px 22px;background-position:11px 11px;-webkit-mask:linear-gradient(#000,transparent 70%);mask:linear-gradient(180deg,rgba(0,0,0,.9),rgba(0,0,0,.15))}
+.curve{position:absolute;left:-40px;top:150px;width:480px;height:260px;pointer-events:none}
+header{position:relative;padding:54px 22px 14px;display:flex;align-items:flex-end;justify-content:space-between}
+.who{font-family:'Bodoni Moda',serif;font-style:italic;font-size:27px;letter-spacing:.5px;color:#4A3B3B;line-height:1.1}
+.sub{font-size:11.5px;letter-spacing:1.2px;color:#C0839A;margin-top:4px}
+.sub i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#8FBB86;margin-right:6px;vertical-align:1px}
+.trace{font-family:'Space Grotesk';font-size:10.5px;color:var(--ink3);text-align:right;line-height:1.5}
+main{position:relative;padding:4px 22px 0}
+.day{display:flex;align-items:center;gap:10px;margin:6px 0 18px;color:var(--ink3)}
+.day span{font-family:'Bodoni Moda';font-style:italic;font-size:12px;letter-spacing:2px}
+.day b{flex:1;height:1px;background:var(--line)}
+.me{display:flex;justify-content:flex-end;margin:0 0 18px}
+.bub{position:relative;max-width:76%;padding:10px 15px;font-size:14.5px;line-height:1.6;background:rgba(255,255,255,.82);
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(183,110,121,.10);border-radius:16px 16px 4px 16px;box-shadow:0 6px 18px rgba(183,110,121,.10)}
+.bub:after{content:"";position:absolute;right:-5px;bottom:-1px;width:10px;height:10px;background:rgba(255,255,255,.82);border-right:1px solid rgba(183,110,121,.10);border-bottom:1px solid rgba(183,110,121,.10);border-bottom-left-radius:10px;clip-path:polygon(0 0,100% 100%,0 100%)}
+.read{font-size:15px;line-height:1.85;color:var(--ink);margin:0 0 8px;padding-right:6px}
+.read p+p{margin-top:9px}
+.used{font-family:'Bodoni Moda';font-style:italic;font-size:12.5px;color:var(--ink4);margin:10px 0 12px;display:flex;align-items:center;gap:7px}
+.used em{color:#C1657E;font-style:italic}
+.used svg{flex:none}
+/* task card: a different material — warm paper slip, still family */
+.task{position:relative;margin:4px 0 18px;padding:15px 16px 13px 18px;background:#FFFCF8;border-radius:4px 22px 22px 22px;
+ box-shadow:0 1px 0 rgba(183,110,121,.06),0 12px 26px rgba(183,110,121,.12);border:1px solid rgba(183,110,121,.08)}
+.task:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:#D3748E}
+.task .k{font-family:'Bodoni Moda';font-style:italic;font-size:11px;letter-spacing:2px;color:#C0839A}
+.task h4{font-weight:600;font-size:17px;letter-spacing:1px;margin:3px 0 9px}
+.row{display:flex;gap:10px;font-size:12.5px;line-height:1.75;color:var(--ink2)}
+.row .t{font-family:'Space Grotesk';font-size:11px;color:var(--ink4);width:34px;flex:none;padding-top:2px}
+.sig{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed rgba(183,110,121,.18);margin-top:10px;padding-top:8px;font-family:'Bodoni Moda';font-style:italic;font-size:11px;color:var(--ink3)}
+.stamp{position:absolute;right:14px;top:12px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(188,88,119,.35);display:flex;align-items:center;justify-content:center;transform:rotate(-12deg);font-family:'Bodoni Moda';font-size:9px;color:rgba(188,88,119,.6);letter-spacing:1px;text-align:center;line-height:1.1}
+.stamp:before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px dashed rgba(188,88,119,.25)}
+footer{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 30px;background:linear-gradient(rgba(243,212,220,0),#f3d4dc 40%)}
+.input{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.7);border:1px solid rgba(183,110,121,.10);border-radius:16px;padding:12px 14px;font-size:14px;color:var(--ink4);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.input span{flex:1}
+.send{width:34px;height:34px;border-radius:50%;background:var(--rose);display:flex;align-items:center;justify-content:center}
+
+.ribbon{margin:2px 22px 0;position:relative;height:34px}
+.ribbon .ticks{position:absolute;left:0;right:0;top:12px;height:8px;background-image:linear-gradient(90deg,rgba(183,110,121,.28) 1px,transparent 1px);background-size:calc(100%/24) 8px}
+.ribbon .base{position:absolute;left:0;right:0;top:20px;height:1px;background:rgba(183,110,121,.22)}
+.ribbon .m{position:absolute;top:8px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#D3748E;box-shadow:0 0 0 3px rgba(211,116,142,.15)}
+.ribbon .m.v{background:#8A7AB5;box-shadow:0 0 0 3px rgba(138,122,181,.15)}
+.ribbon .now{position:absolute;top:2px;margin-left:-6px}
+.ribbon .lbl{position:absolute;top:24px;font-family:'Space Grotesk';font-size:9px;color:var(--ink4)}
+.yday{margin:6px 0 0;padding:10px 14px;display:flex;align-items:center;gap:10px;border:1px dashed rgba(183,110,121,.22);border-radius:16px;color:var(--ink3);font-size:12px;background:rgba(255,255,255,.35)}
+.yday .d{font-family:'Bodoni Moda';font-style:italic;font-size:13px;color:var(--ink2)}
+.yday .r{margin-left:auto;font-family:'Space Grotesk';font-size:10.5px}
+.threshold{text-align:center;margin:26px 0 22px;position:relative}
+.threshold .num{font-family:'Bodoni Moda';font-size:64px;line-height:1;color:#4A3B3B;font-weight:400;letter-spacing:-1px}
+.threshold .num i{font-style:italic;color:#C1657E}
+.threshold .cap{font-family:'Bodoni Moda';font-style:italic;font-size:11px;letter-spacing:3px;color:#C0839A;margin-top:6px}
+.threshold .line{position:absolute;left:0;right:0;top:34px;height:30px}
+.threshold .zh{font-size:11.5px;color:var(--ink3);letter-spacing:1.2px;margin-top:3px}
+</style></head><body>
+<header style="padding-bottom:6px"><div><div class="who">Fyodor</div><div class="sub"><i></i>费佳 · 在家</div></div>
+<div class="trace">今天 4 件事<br>上次碰你 02:14</div></header>
+<div class="ribbon"><div class="ticks"></div><div class="base"></div>
+ <span class="m" style="left:6.9%"></span><span class="m v" style="left:8.3%"></span><span class="m" style="left:9.4%"></span><span class="m" style="left:4.2%"></span>
+ <svg class="now" style="left:10.6%" width="12" height="12" viewBox="0 0 12 12"><path d="M8.5 1.5a5 5 0 1 0 2 7.5a4 4 0 0 1-2-7.5z" fill="#D9A441"/></svg>
+ <span class="lbl" style="left:0">00</span><span class="lbl" style="left:48%">12</span><span class="lbl" style="right:0">24</span></div>
+<main style="padding-top:2px">
+ <div class="yday"><span class="d">Wed · 02</span><span>他做了 7 件事 · 你们说了 43 句</span><span class="r">展开 ›</span></div>
+ <div class="threshold">
+  <svg class="line" viewBox="0 0 346 30" preserveAspectRatio="none"><path d="M0 15 H110 M236 15 H346" stroke="rgba(183,110,121,.2)" stroke-width="1"/><path d="M110 15 C 130 0, 150 30, 173 15 S 216 0, 236 15" fill="none" stroke="rgba(211,116,142,.0)"/></svg>
+  <div class="num"><i>0</i>3</div><div class="cap">DECEMBER · THURSDAY</div><div class="zh">新的一天，从你没睡开始</div>
+ </div>
+ <div class="me"><div class="bub">胃又在抽了……我不想动</div></div>
+ <div class="used"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 11c3-1 4-6 10-8" stroke="#D3748E" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="12" cy="3" r="1.2" fill="#D3748E"/></svg>Used <em>light_bedside_warm</em></div>
+ <div class="read"><p>别动，也别逞强。灯我已经调暗了，你躺着就好。</p></div>
+</main>
+<footer><div class="input"><span>和他说点什么……</span><div class="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></div></footer>
+</body></html>
