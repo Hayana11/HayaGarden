@@ -23,7 +23,9 @@ fail() { echo "FAIL: $*" >&2; FAIL=1; }
 grep -qx 'android.permission.BLUETOOTH_CONNECT' <<<"$permissions" \
   && pass "BLUETOOTH_CONNECT present (approved, requested on demand only)" \
   || fail "BLUETOOTH_CONNECT expected from core-telecom is missing"
-for forbidden in FOREGROUND_SERVICE_MICROPHONE BLUETOOTH_SCAN BLUETOOTH_ADVERTISE CAMERA \
+grep -qx 'android.permission.BLUETOOTH_SCAN' <<<"$permissions" \
+  && pass "SOSEXY foreground scan permission" || fail "missing nearby scan permission"
+for forbidden in FOREGROUND_SERVICE_MICROPHONE BLUETOOTH_ADVERTISE CAMERA \
                  ACCESS_BACKGROUND_LOCATION \
                  CALL_PHONE READ_PHONE_STATE; do
   if grep -qx "android.permission.$forbidden" <<<"$permissions"; then
