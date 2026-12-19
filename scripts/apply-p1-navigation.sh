@@ -62,3 +62,6 @@ GRADLE
 else
   echo "stable debug signingConfig already present in $GRADLE"
 fi
+
+cp "$ROOT/native/ElpisDevice.java" "$DEST_DIR/"
+sed -i '/<application/i\    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />' "$ROOT/android/app/src/main/AndroidManifest.xml"

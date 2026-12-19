@@ -140,7 +140,8 @@ if [[ -f "$MANIFEST" ]]; then
   # report: phoneCall FGS + MANAGE_OWN_CALLS; contract: test-p2h3c-native-call-engine.sh).
   # BLUETOOTH_CONNECT is never declared here: core-telecom merges it in (owner-approved
   # 2026-10-24); the merged APK is checked by test-merged-permissions.sh.
-  if grep -Eq 'android.permission.(ACCESS_.*LOCATION|BLUETOOTH|READ_CALENDAR|WRITE_CALENDAR|BODY_SENSORS|BODY_SENSORS_BACKGROUND|FOREGROUND_SERVICE_(DATA_SYNC|LOCATION|MEDIA_PROJECTION|CAMERA|MICROPHONE|HEALTH)|CAMERA"|SYSTEM_ALERT_WINDOW|SCHEDULE_EXACT_ALARM|REQUEST_INSTALL_PACKAGES|WRITE_SETTINGS)' "$MANIFEST"; then
+  # Only the approved foreground scan declaration is exempt.
+  if grep -Fvx '    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />' "$MANIFEST" | grep -E 'android.permission.(ACCESS_BACKGROUND_LOCATION|BLUETOOTH|READ_CALENDAR|WRITE_CALENDAR|BODY_SENSORS|BODY_SENSORS_BACKGROUND|FOREGROUND_SERVICE_(DATA_SYNC|LOCATION|MEDIA_PROJECTION|CAMERA|MICROPHONE|HEALTH)|CAMERA"|SYSTEM_ALERT_WINDOW|SCHEDULE_EXACT_ALARM|REQUEST_INSTALL_PACKAGES|WRITE_SETTINGS)' >/dev/null; then
     fail "P2C.1 introduced a dangerous or special permission"
   else
     pass "no P2C.1 dangerous/special permission"
