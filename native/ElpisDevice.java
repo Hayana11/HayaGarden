@@ -25,8 +25,114 @@ public class ElpisDevice extends Plugin {
     private final Runnable timeout = () -> fail("连接或写入超时");
     private final Runnable autoStop = () -> stop(false);
 
+    // Only the two mechanical channels use timed patterns.
+    static final class Track {
+        final int channel;
+        int peak, duration, mode, sent, seconds;
+        long start;
+        Track(int channel) { this.channel = channel; }
+
+        void begin(int level, int ms, int pattern, long now) {
+            peak = level;
+            duration = ms;
+            mode = pattern;
+            start = now;
+            seconds = ms / 1000;
+        }
+
+        int value(long now) {
+            long elapsed = now - start;
+            if (elapsed >= duration) return 0;
+            switch (mode) {
+                case 1: // one cycle for short runs, four seconds otherwise
+                    return (int)Math.round(peak * (1 - Math.cos(2 * Math.PI * elapsed / Math.min(duration, 4000))) / 2);
+                case 2: return elapsed % 1000 < 500 ? peak : 0;
+                case 3: return Math.min(peak, (int)Math.ceil(peak * (elapsed + 100.0) / duration));
+                default: return peak;
+            }
+        }
+    }
+    private final Track vibration = new Track(1), suction = new Track(7);
+    private final Runnable tick = this::advance;
+    private int lastChannel;
+
+    private void clearTracks() {
+        ui.removeCallbacks(tick);
+        vibration.duration = vibration.sent = vibration.seconds = 0;
+        suction.duration = suction.sent = suction.seconds = 0;
+    }
+
+    private void showTracks() {
+        status("busy", vibration.seconds + suction.seconds == 0 ? "正在停止" : "手动节奏运行中");
+    }
+
+    // The next write always uses current time, never a backlog of old samples.
+    private void advance() {
+        ui.removeCallbacks(tick);
+        long now = SystemClock.elapsedRealtime();
+        int delay = 100;
+        boolean changed = false;
+        Track next = null;
+        for (Track t : new Track[]{vibration, suction}) {
+            if (t.duration == 0) continue;
+            long left = Math.max(0, t.start + t.duration - now);
+            int seconds = (int)((left + 999) / 1000);
+            if (t.seconds != seconds) changed = true;
+            t.seconds = seconds;
+            if (left > 0) delay = Math.min(delay, (int)left);
+            if (left == 0 && t.sent == 0 && !writing) {
+                t.duration = 0;
+                continue;
+            }
+            if (t.value(now) != t.sent && (next == null || left == 0 ||
+                    (next.seconds > 0 && lastChannel == next.channel))) next = t;
+        }
+        if (vibration.duration == 0 && suction.duration == 0) {
+            active = 0;
+            ready = true;
+            status("ready","已连接 · 节奏已停止");
+            return;
+        }
+        if (changed) showTracks();
+        ui.postDelayed(tick, delay);
+        if (writing || next == null) return;
+        next.sent = next.value(now);
+        lastChannel = next.channel;
+        active = next.channel;
+        write(next.channel, next.sent);
+    }
+
+    @PluginMethod public void pattern(PluginCall call) {
+        int channel = call.getInt("channel", 0);
+        int level = call.getInt("level", 0);
+        int seconds = call.getInt("seconds", 0);
+        int mode = call.getInt("mode", 0);
+        ui.post(() -> {
+            Track t = channel == 1 ? vibration : suction;
+            if (paused || !onDevicePage() || out == null || zero != 0 || closing ||
+                    (!ready && vibration.duration == 0 && suction.duration == 0) ||
+                    (channel != 1 && channel != 7) || level < 0 || level > 100 ||
+                    mode < 0 || mode > 3 || (level > 0 && (seconds < 1 || seconds > 60))) {
+                call.reject("设备未就绪或节奏参数无效"); return;
+            }
+            if (level == 0) {
+                if (t.duration == 0) { call.resolve(); return; }
+                t.start = 0;
+                t.duration = 1;
+            } else {
+                ready = false;
+                t.begin(level, seconds * 1000, mode, SystemClock.elapsedRealtime());
+            }
+            showTracks();
+            advance();
+            call.resolve();
+        });
+    }
+
     private void status(String phase, String message) {
         JSObject state = new JSObject();
+        state.put("vibration", vibration.seconds);
+        state.put("suction", suction.seconds);
         state.put("phase", phase);
         state.put("message", message);
         notifyListeners("status", state);
@@ -43,6 +149,7 @@ public class ElpisDevice extends Plugin {
     private void fail(String reason) {
         ui.removeCallbacks(timeout);
         ui.removeCallbacks(autoStop);
+        clearTracks();
         zero = 0;
         stopScan();
         BluetoothGatt old = link;
@@ -134,6 +241,7 @@ public class ElpisDevice extends Plugin {
             writing = false;
             if (result != 0) { fail("设备写入失败 " + result); return; }
             if (zero != 0) nextZero();
+            else if (vibration.duration != 0 || suction.duration != 0) advance();
         }
     };
 
@@ -170,6 +278,7 @@ public class ElpisDevice extends Plugin {
     private void stop(boolean disconnect) {
         ui.removeCallbacks(autoStop);
         if (out == null) { fail("已断开"); return; }
+        clearTracks();
         closing |= disconnect;
         ready = false;
         if (zero == 0) zero = 1;
