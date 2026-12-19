@@ -57,6 +57,14 @@ public class ElpisDevice extends Plugin {
         active = 0;
     }
 
+    private boolean onDevicePage() {
+        String page = bridge.getWebView().getUrl();
+        if (page == null) return false;
+        android.net.Uri url = android.net.Uri.parse(page);
+        return "https://love-style.xyz".equals(url.getScheme() + "://" + url.getAuthority())
+            && "/preview/device-213/chat.html".equals(url.getPath());
+    }
+
     @PluginMethod public void connect(PluginCall call) {
         if (Build.VERSION.SDK_INT < 31) {
             call.reject("需要安卓 12 或更新版本");
@@ -72,7 +80,7 @@ public class ElpisDevice extends Plugin {
         }
         ui.post(() -> {
             call.resolve();
-            if (paused || link != null || search != null) return;
+            if (paused || !onDevicePage() || link != null || search != null) return;
             try {
                 BluetoothAdapter adapter = getContext().getSystemService(BluetoothManager.class).getAdapter();
                 scanner = adapter == null ? null : adapter.getBluetoothLeScanner();
@@ -172,7 +180,7 @@ public class ElpisDevice extends Plugin {
         int channel = call.getInt("channel", 0);
         int level = call.getInt("level", 0);
         ui.post(() -> {
-            if (paused || !ready || (channel != 1 && channel != 3 && channel != 7) || level < 1 || level > 100) {
+            if (paused || !onDevicePage() || !ready || (channel != 1 && channel != 3 && channel != 7) || level < 1 || level > 100) {
                 call.reject("设备未就绪或参数无效"); return;
             }
             ready = false;
