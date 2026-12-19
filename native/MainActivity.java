@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ElpisDevice.class);
         super.onCreate(savedInstanceState);
 
         healthPermissionLauncher = registerForActivityResult(
