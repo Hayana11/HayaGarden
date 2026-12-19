@@ -4,7 +4,6 @@
   "webDir": "www",
   "server": {
     "url": "https://love-style.xyz",
-    "appStartPath": "/preview/device-213/chat.html",
     "cleartext": false
   }
 }

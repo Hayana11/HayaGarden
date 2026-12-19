@@ -25,10 +25,12 @@ public class ElpisDevice extends Plugin {
     private final Runnable timeout = () -> fail("连接或写入超时");
     private final Runnable autoStop = () -> stop(false);
 
-    // Only the two mechanical channels use timed patterns.
+    // Waveforms adapted from Cu & Lunedì, https://github.com/29-Cu/succhia
+    // CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
+    // Android elapsed time, finite runs and per-write acknowledgements.
     static final class Track {
         final int channel;
-        int peak, duration, mode, sent, seconds;
+        int low, period, confirmed, peak, duration, mode, sent, seconds;
         long start;
         int revision;
         boolean delivered;
@@ -36,32 +38,35 @@ public class ElpisDevice extends Plugin {
         String description = "";
         Track(int channel) { this.channel = channel; }
 
-        void begin(int level, int ms, int pattern, long now) {
+        void begin(int level, int ms, int pattern, int floor, int cycle, long now) {
+            low = floor;
+            period = cycle;
             revision++;
             delivered = false;
-            description = new String[]{"恒定","波浪","脉冲","渐强"}[pattern] + ms / 1000 + "秒";
+            description = new String[]{"恒定","波浪","脉冲","渐强"}[pattern] + (pattern == 0 ? "" : floor + "–") + level + " · " + ms / 1000 + "秒";
             receipt = description + "待回执";
             sent = -1; // A new program needs its own first write even at the same level.
             peak = level;
             duration = ms;
             mode = pattern;
             start = now;
-            seconds = ms / 1000;
+            seconds = (ms + 999) / 1000;
         }
 
         int value(long now) {
-            long elapsed = now - start;
+            long elapsed = (now - start);
             if (elapsed >= duration) return 0;
+            double phase = ((elapsed / 250 * 250) % period) / (double)period;
             switch (mode) {
-                case 1: // one cycle for short runs, four seconds otherwise
-                    return (int)Math.round(peak * (1 - Math.cos(2 * Math.PI * elapsed / Math.min(duration, 4000))) / 2);
-                case 2: return elapsed % 1000 < 500 ? peak : 0;
-                case 3: return Math.min(peak, (int)Math.ceil(peak * (elapsed + 100.0) / duration));
+                case 1: return low + (int)Math.round((peak-low) * (1-Math.cos(2*Math.PI*phase)) / 2);
+                case 2: return phase < 0.5 ? peak : low;
+                case 3: return low + (int)Math.round((peak-low)*phase);
                 default: return peak;
             }
         }
     }
-    private final Track vibration = new Track(1), suction = new Track(7);
+    private final Track vibration = new Track(1), suction = new Track(7), ems = new Track(3);
+    private final Track[] tracks = {vibration, suction, ems};
     private final Runnable tick = this::advance;
     private int lastChannel;
     private Track inFlight;
@@ -69,22 +74,22 @@ public class ElpisDevice extends Plugin {
 
     private void clearTracks() {
         ui.removeCallbacks(tick);
-        vibration.duration = vibration.sent = vibration.seconds = 0;
-        suction.duration = suction.sent = suction.seconds = 0;
+        for (Track t : tracks) t.duration = t.sent = t.seconds = t.confirmed = 0;
     }
 
     private void showTracks() {
-        status("busy", vibration.seconds + suction.seconds == 0 ? "正在停止" : "节奏运行中");
+        status("busy", ems.seconds + vibration.seconds + suction.seconds == 0 ? "正在停止" : "节奏运行中");
     }
 
     // The next write always uses current time, never a backlog of old samples.
     private void advance() {
         ui.removeCallbacks(tick);
         long now = SystemClock.elapsedRealtime();
-        int delay = 100;
+        int delay = 250;
         boolean changed = false;
         Track next = null;
-        for (Track t : new Track[]{vibration, suction}) {
+        for (int i=0; i<tracks.length; i++) {
+            Track t = tracks[(lastChannel+i)%tracks.length];
             if (t.duration == 0) continue;
             long left = Math.max(0, t.start + t.duration - now);
             int seconds = (int)((left + 999) / 1000);
@@ -97,10 +102,9 @@ public class ElpisDevice extends Plugin {
                 changed = true;
                 continue;
             }
-            if (t.value(now) != t.sent && (next == null || left == 0 ||
-                    (next.seconds > 0 && lastChannel == next.channel))) next = t;
+            if (t.value(now) != t.sent && (next == null || left == 0)) next = t;
         }
-        if (vibration.duration == 0 && suction.duration == 0) {
+        if (ems.duration == 0 && vibration.duration == 0 && suction.duration == 0) {
             active = 0;
             ready = true;
             status("ready","已连接 · 节奏已停止");
@@ -110,7 +114,7 @@ public class ElpisDevice extends Plugin {
         ui.postDelayed(tick, delay);
         if (writing || next == null) return;
         next.sent = next.value(now);
-        lastChannel = next.channel;
+        lastChannel = next == vibration ? 1 : next == suction ? 2 : 0;
         active = next.channel;
         write(next.channel, next.sent);
     }
@@ -120,11 +124,14 @@ public class ElpisDevice extends Plugin {
         int level = call.getInt("level", 0);
         int seconds = call.getInt("seconds", 0);
         int mode = call.getInt("mode", 0);
+        int low = call.getInt("low", 0);
+        int period = call.getInt("period", mode == 2 ? 1600 : mode == 3 ? 8000 : 4000);
+        boolean takeover = call.getBoolean("takeover", false);
         ui.post(() -> {
-            Track t = channel == 1 ? vibration : suction;
+            Track t = channel == 1 ? vibration : channel == 7 ? suction : ems;
             if (paused || !onDevicePage() || out == null || zero != 0 || closing ||
-                    (!ready && vibration.duration == 0 && suction.duration == 0) ||
-                    (channel != 1 && channel != 7) || level < 0 || level > 100 ||
+                    (!ready && ems.duration == 0 && vibration.duration == 0 && suction.duration == 0) ||
+                    (channel != 1 && channel != 7 && channel != 3) || low < 0 || low > level || period < 500 || period > 60000 || level < 0 || level > 100 ||
                     mode < 0 || mode > 3 || (level > 0 && (seconds < 1 || seconds > 60))) {
                 call.reject("设备未就绪或节奏参数无效"); return;
             }
@@ -134,8 +141,14 @@ public class ElpisDevice extends Plugin {
                 t.start = 0;
                 t.duration = 1;
             } else {
+                long now = SystemClock.elapsedRealtime();
+                int ms = seconds * 1000;
+                if (takeover) {
+                    ms = (int)(t.start + t.duration - now);
+                    if (ms <= 0) { call.reject("本路已结束"); return; }
+                }
                 ready = false;
-                t.begin(level, seconds * 1000, mode, SystemClock.elapsedRealtime());
+                t.begin(level, ms, mode, low, period, now);
             }
             showTracks();
             advance();
@@ -149,6 +162,11 @@ public class ElpisDevice extends Plugin {
         state.put("suction", suction.seconds);
         state.put("vibrationReceipt", vibration.receipt);
         state.put("suctionReceipt", suction.receipt);
+        state.put("ems", ems.seconds);
+        state.put("emsReceipt", ems.receipt);
+        JSObject levels = new JSObject();
+        for (Track t : tracks) levels.put(String.valueOf(t.channel), t.confirmed);
+        state.put("levels", levels);
         state.put("phase", phase);
         state.put("message", message);
         notifyListeners("status", state);
@@ -162,10 +180,22 @@ public class ElpisDevice extends Plugin {
         }
     }
 
+    private final Runnable heartbeat = new Runnable() {
+        public void run() {
+            if (paused || closing || out == null) return;
+            if (ready && !writing) write(1, 0);
+            ui.postDelayed(this, 10000);
+        }
+    };
+
     private void fail(String reason) {
+        BluetoothDevice retry = ready && active == 0 && !closing && !paused && link != null
+            && onDevicePage() ? link.getDevice() : null;
+        bridge.getWebView().setKeepScreenOn(false);
+        ui.removeCallbacks(heartbeat);
         ui.removeCallbacks(timeout);
         ui.removeCallbacks(autoStop);
-        for (Track t : new Track[]{vibration, suction}) {
+        for (Track t : tracks) {
             if (t.duration != 0 || (zero != 0 && !t.receipt.isEmpty())) t.receipt = "连接中断，未确认停止";
         }
         clearTracks();
@@ -181,6 +211,14 @@ public class ElpisDevice extends Plugin {
         status(active != 0 ? "warning" : "idle", active != 0
             ? reason + "，未确认停止，请立即用设备按键关机" : reason);
         active = 0;
+        if (retry != null) {
+            status("connecting","空闲连接断开，正在重连");
+            ui.postDelayed(timeout, 18000);
+            try {
+                link = retry.connectGatt(getContext(), false, callbacks, BluetoothDevice.TRANSPORT_LE,
+                    BluetoothDevice.PHY_LE_1M_MASK, ui);
+            } catch (SecurityException e) { fail("蓝牙权限已移除"); }
+        }
     }
 
     private boolean onDevicePage() {
@@ -188,7 +226,7 @@ public class ElpisDevice extends Plugin {
         if (page == null) return false;
         android.net.Uri url = android.net.Uri.parse(page);
         return "https://love-style.xyz".equals(url.getScheme() + "://" + url.getAuthority())
-            && "/preview/device-213/chat.html".equals(url.getPath());
+            && "/dash/chat".equals(url.getPath());
     }
 
     @PluginMethod public void connect(PluginCall call) {
@@ -252,7 +290,7 @@ public class ElpisDevice extends Plugin {
                 fail("设备不支持带回执的 SOSEXY 写入");
                 return;
             }
-            vibration.receipt = suction.receipt = "";
+            ems.receipt = vibration.receipt = suction.receipt = "";
             stop(false);
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int result) {
@@ -260,22 +298,22 @@ public class ElpisDevice extends Plugin {
             ui.removeCallbacks(timeout);
             writing = false;
             if (result != 0) { fail("设备写入失败 " + result); return; }
-            if (zero == 0 && inFlight != null && inFlight.duration != 0 &&
-                    inFlight.revision == writeRevision && writeLevel > 0 && !inFlight.delivered) {
-                inFlight.delivered = true;
-                if (inFlight.start != 0) {
+            if (zero == 0 && inFlight.duration != 0 && inFlight.revision == writeRevision) {
+                inFlight.confirmed = writeLevel;
+                if (writeLevel > 0 && inFlight.start != 0) {
+                    inFlight.delivered = true;
                     inFlight.receipt = inFlight.description + "已送达";
-                    showTracks();
                 }
+                showTracks();
             }
             if (zero != 0) nextZero();
-            else if (vibration.duration != 0 || suction.duration != 0) advance();
+            else if (ems.duration != 0 || vibration.duration != 0 || suction.duration != 0) advance();
         }
     };
 
     private void write(int channel, int level) {
         byte[] packet = {1,1,0,2,0,(byte)channel,17,(byte)level,0,(byte)(channel+1),17,1};
-        inFlight = channel == 1 ? vibration : channel == 7 ? suction : null;
+        inFlight = channel == 1 ? vibration : channel == 7 ? suction : ems;
         writeRevision = inFlight == null ? 0 : inFlight.revision;
         writeLevel = level;
         writing = true;
@@ -292,7 +330,7 @@ public class ElpisDevice extends Plugin {
     private void nextZero() {
         if (zero > 3) {
             zero = active = 0;
-            for (Track t : new Track[]{vibration, suction}) {
+            for (Track t : tracks) {
                 if (!t.receipt.isEmpty()) t.receipt = "停止已送达";
             }
             if (closing) { fail("已断开"); return; }
@@ -312,9 +350,10 @@ public class ElpisDevice extends Plugin {
     private void stop(boolean disconnect) {
         ui.removeCallbacks(autoStop);
         if (out == null) { fail("已断开"); return; }
-        for (Track t : new Track[]{vibration, suction}) {
+        for (Track t : tracks) {
             if (!t.receipt.isEmpty()) t.receipt = "停止待回执";
         }
+        if (ems.duration > 0) active = 3;
         clearTracks();
         closing |= disconnect;
         ready = false;
@@ -327,7 +366,7 @@ public class ElpisDevice extends Plugin {
         int channel = call.getInt("channel", 0);
         int level = call.getInt("level", 0);
         ui.post(() -> {
-            if (paused || !onDevicePage() || !ready || (channel != 1 && channel != 3 && channel != 7) || level < 1 || level > 100) {
+            if (paused || !onDevicePage() || !ready || writing || (channel != 1 && channel != 3 && channel != 7) || level < 1 || level > 100) {
                 call.reject("设备未就绪或参数无效"); return;
             }
             ready = false;
