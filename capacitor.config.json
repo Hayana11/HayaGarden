@@ -3,7 +3,8 @@
   "appName": "Elpis Canary",
   "webDir": "www",
   "server": {
-    "url": "https://love-style.xyz/preview/device-213/chat.html",
+    "url": "https://love-style.xyz",
+    "appStartPath": "/preview/device-213/chat.html",
     "cleartext": false
   }
 }
